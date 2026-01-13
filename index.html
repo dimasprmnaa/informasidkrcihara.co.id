@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Sistem Informasi DKR Cihara</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+
+<style>
+:root{
+--primary:#0a3d62;--accent:#1e90ff;
+--bg:#f2f4f8;--card:#fff;--text:#111
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter;background:var(--bg);color:var(--text)}
+header{
+background:var(--primary);color:#fff;
+padding:15px 30px;display:flex;
+justify-content:space-between;align-items:center;
+position:sticky;top:0;z-index:10
+}
+nav a{color:#fff;margin-left:15px;text-decoration:none;font-weight:600;cursor:pointer}
+.container{max-width:1200px;margin:auto;padding:20px}
+input,select,textarea,button{
+width:100%;padding:10px;margin-bottom:10px;
+border-radius:8px;border:1px solid #ccc
+}
+button{background:var(--accent);color:#fff;border:none;font-weight:600;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
+.card{background:var(--card);border-radius:14px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.1)}
+.card img{width:100%;height:200px;object-fit:cover}
+.card-content{padding:15px}
+.tag{background:var(--accent);color:#fff;padding:4px 12px;border-radius:20px;font-size:12px}
+.admin-box{background:#fff;padding:20px;border-radius:14px}
+.detail img{width:100%;max-height:420px;object-fit:cover;border-radius:14px}
+.footer{text-align:center;color:#777;padding:20px}
+.share{display:flex;gap:10px;margin-top:15px}
+.share button{flex:1}
+</style>
+</head>
+
+<body>
+
+<header>
+<h2>Sistem Informasi DKR Cihara</h2>
+<nav id="nav"></nav>
+</header>
+
+<div class="container">
+<input placeholder="Cari berita..." onkeyup="search(this.value)">
+<div id="app"></div>
+</div>
+
+<div class="footer">© DKR Cihara 2026</div>
+
+<script>
+/* ============ KONFIG ============ */
+let admin=false, berita=[];
+const BIN_ID="6965bc7d43b1c97be92caee7";
+const API_KEY="$2a$10$O9f8.Bu9vZwngMOJzi/7buklHcGedGanu.I.jcMt1q8tk4egnhXSi";
+const API_URL=`https://api.jsonbin.io/v3/b/${BIN_ID}`;
+
+/* ============ NAVBAR ============ */
+function navbar(){
+nav.innerHTML=`
+<a onclick="home()">Beranda</a>
+<a onclick="filter('Umum')">Umum</a>
+<a onclick="filter('DKR Cihara')">DKR Cihara</a>
+<a onclick="filter('Kwartir Ranting Cihara')">Kwartir Ranting Cihara</a>
+${admin?`<a onclick="dashboard()">Admin</a><a onclick="logout()">Logout</a>`:`<a onclick="loginForm()">Login</a>`}`;
+}
+navbar();
+
+/* ============ LOAD DATA GLOBAL ============ */
+async function loadBerita(){
+const res=await fetch(API_URL,{headers:{'X-Master-Key':API_KEY}});
+const data=await res.json();
+berita=data.record||[];
+
+if(location.hash){
+const id=location.hash.replace("#berita-","");
+const i=berita.findIndex(b=>b.id==id);
+if(i>-1){detail(i);return;}
+}
+home();
+}
+
+/* ============ HOME ============ */
+function home(){
+location.hash="";
+app.innerHTML=`<div class="grid">
+${berita.map((b,i)=>`
+<div class="card">
+<img src="${b.gambar}">
+<div class="card-content">
+<span class="tag">${b.kategori}</span>
+<h3>${b.judul}</h3>
+<button onclick="detail(${i})">Baca</button>
+</div></div>`).join("") || "<p>Belum ada berita</p>"}
+</div>`;
+}
+
+/* ============ DETAIL & LINK ============ */
+function detail(i){
+const b=berita[i];
+location.hash="berita-"+b.id;
+app.innerHTML=`
+<div class="detail">
+<h2>${b.judul}</h2>
+<img src="${b.gambar}">
+<p>${b.isi}</p>
+
+<div class="share">
+<button onclick="shareWA(${i})">Bagikan WhatsApp</button>
+<button onclick="copyLink()">Salin Link</button>
+</div>
+
+${admin?`<button style="background:red;margin-top:10px" onclick="hapusBerita(${i})">Hapus Berita</button>`:''}
+<button onclick="home()">Kembali</button>
+</div>`;
+}
+
+/* ============ SHARE ============ */
+function shareWA(i){
+const b=berita[i];
+const text=encodeURIComponent(b.judul+"\n\n"+location.href);
+window.open("https://wa.me/?text="+text,"_blank");
+}
+function copyLink(){
+navigator.clipboard.writeText(location.href);
+alert("Link berhasil disalin");
+}
+
+/* ============ SEARCH & FILTER ============ */
+function search(q){
+q=q.toLowerCase();
+const f=berita.filter(b=>b.judul.toLowerCase().includes(q)||b.isi.toLowerCase().includes(q));
+app.innerHTML=`<div class="grid">
+${f.map(b=>`
+<div class="card">
+<img src="${b.gambar}">
+<div class="card-content">
+<span class="tag">${b.kategori}</span>
+<h3>${b.judul}</h3>
+<button onclick="detail(${berita.indexOf(b)})">Baca</button>
+</div></div>`).join("") || "Tidak ditemukan"}
+</div>`;
+}
+function filter(k){
+app.innerHTML=`<div class="grid">
+${berita.filter(b=>b.kategori==k).map(b=>`
+<div class="card">
+<img src="${b.gambar}">
+<div class="card-content">
+<span class="tag">${b.kategori}</span>
+<h3>${b.judul}</h3>
+<button onclick="detail(${berita.indexOf(b)})">Baca</button>
+</div></div>`).join("") || "Tidak ada berita"}
+</div>`;
+}
+
+/* ============ LOGIN ADMIN ============ */
+function loginForm(){
+app.innerHTML=`
+<div class="admin-box">
+<h3>Login Admin</h3>
+<input id="u" placeholder="Username">
+<input id="p" type="password" placeholder="Password">
+<button onclick="login()">Login</button>
+</div>`;
+}
+function login(){
+if(u.value==="dkrcihara" && p.value==="dkrcihara2025-2028"){
+admin=true;navbar();dashboard();
+}else alert("Login salah");
+}
+function logout(){admin=false;navbar();home();}
+
+/* ============ DASHBOARD ============ */
+function dashboard(){
+app.innerHTML=`
+<div class="admin-box">
+<h3>Upload Berita</h3>
+<input id="j" placeholder="Judul">
+<select id="k">
+<option>Umum</option>
+<option>DKR Cihara</option>
+<option>Kwartir Ranting Cihara</option>
+</select>
+<textarea id="i" placeholder="Isi berita"></textarea>
+<input type="file" id="g">
+<button onclick="uploadBerita()">Upload</button>
+</div>`;
+}
+
+/* ============ UPLOAD PERMANEN ============ */
+function uploadBerita(){
+const file=g.files[0];
+if(!file) return alert("Pilih gambar");
+
+const r=new FileReader();
+r.onload=async e=>{
+berita.unshift({
+id:Date.now(),
+judul:j.value,
+kategori:k.value,
+isi:i.value,
+gambar:e.target.result
+});
+await fetch(API_URL,{
+method:"PUT",
+headers:{
+"Content-Type":"application/json",
+"X-Master-Key":API_KEY
+},
+body:JSON.stringify(berita)
+});
+alert("Berita berhasil diupload & tersimpan global");
+loadBerita();
+};
+r.readAsDataURL(file);
+}
+
+/* ============ HAPUS PERMANEN ============ */
+async function hapusBerita(i){
+if(!confirm("Hapus berita permanen?")) return;
+berita.splice(i,1);
+await fetch(API_URL,{
+method:"PUT",
+headers:{
+"Content-Type":"application/json",
+"X-Master-Key":API_KEY
+},
+body:JSON.stringify(berita)
+});
+alert("Berita dihapus");
+home();
+}
+
+window.onload=loadBerita;
+</script>
+</body>
+</html>
